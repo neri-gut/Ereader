@@ -10,20 +10,29 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BrightnessHigh
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -42,9 +51,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.semantics
@@ -54,6 +65,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import org.openreader.core.model.AudioState
 import org.openreader.core.model.ParagraphData
 import org.openreader.core.model.ReaderTheme
@@ -93,6 +105,7 @@ fun ReaderScreen(
     val view = LocalView.current
     var readingSheet by rememberSaveable { mutableStateOf(false) }
     var liveBrightness by rememberSaveable(screenBrightness) { mutableStateOf(screenBrightness) }
+    var hud by remember { mutableStateOf<ReaderHud?>(null) }
     SideEffect {
         val window = (view.context as? Activity)?.window ?: return@SideEffect
         val attrs = window.attributes
@@ -197,25 +210,73 @@ fun ReaderScreen(
                 }
             }
         }
-        AnimatedVisibility(
-            visible = state.chromeVisible && state.showTtsBar,
-            enter = fadeIn() + slideInVertically { it },
-            exit = fadeOut() + slideOutVertically { it },
-            modifier = Modifier.align(Alignment.BottomCenter)
-        ) {
-            TtsControls(
-                audioState = audioState,
-                config = ttsConfig,
-                voiceLabel = voiceLabel,
-                palette = palette,
-                onPlay = onPlay,
-                onPause = onPause,
-                onResume = onResume,
-                onPrevious = onPrevious,
-                onNext = onNext,
-                onRateChange = { onTtsChange(ttsConfig.copy(speechRate = it)) },
-                onOpenVoices = onOpenVoices
+        if (state.chromeVisible) {
+            BrightnessEdge(
+                brightness = liveBrightness,
+                onChange = { value ->
+                    liveBrightness = value
+                    hud = ReaderHud(Icons.Filled.BrightnessHigh, "${(value * 100).roundToInt()}%")
+                },
+                onFinish = {
+                    onBrightnessChange(liveBrightness)
+                    hud = null
+                },
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .width(32.dp)
+                    .fillMaxHeight()
+                    .padding(top = 96.dp, bottom = 96.dp)
             )
+        }
+        hud?.let { current ->
+            Row(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .background(palette.background.copy(alpha = 0.96f))
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(current.icon, contentDescription = null, tint = palette.text)
+                Spacer(Modifier.width(8.dp))
+                Text(current.value, color = palette.text, fontSize = 20.sp)
+            }
+        }
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+            if (state.chromeVisible) {
+                SpeedEdge(
+                    rate = ttsConfig.speechRate,
+                    onChange = { value ->
+                        hud = ReaderHud(Icons.Filled.Speed, "${"%.1f".format(value)}×")
+                    },
+                    onFinish = { value ->
+                        onTtsChange(ttsConfig.copy(speechRate = value))
+                        hud = null
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(32.dp)
+                        .then(if (state.showTtsBar) Modifier else Modifier.navigationBarsPadding())
+                )
+            }
+            AnimatedVisibility(
+                visible = state.chromeVisible && state.showTtsBar,
+                enter = fadeIn() + slideInVertically { it },
+                exit = fadeOut() + slideOutVertically { it }
+            ) {
+                TtsControls(
+                    audioState = audioState,
+                    config = ttsConfig,
+                    voiceLabel = voiceLabel,
+                    palette = palette,
+                    onPlay = onPlay,
+                    onPause = onPause,
+                    onResume = onResume,
+                    onPrevious = onPrevious,
+                    onNext = onNext,
+                    onRateChange = { onTtsChange(ttsConfig.copy(speechRate = it)) },
+                    onOpenVoices = onOpenVoices
+                )
+            }
         }
         if (state.error == "NEEDS_VOICE" && state.chromeVisible) {
             Text(
@@ -429,5 +490,65 @@ private fun ParagraphItem(
             .semantics {
                 if (selected) stateDescription = "Párrafo ${index + 1} seleccionado"
             }
+    )
+}
+
+private data class ReaderHud(val icon: ImageVector, val value: String)
+
+@Composable
+private fun BrightnessEdge(
+    brightness: Float,
+    onChange: (Float) -> Unit,
+    onFinish: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val changeState = rememberUpdatedState(onChange)
+    val finishState = rememberUpdatedState(onFinish)
+    val startState = rememberUpdatedState(if (brightness < 0f) 0.6f else brightness)
+    Box(
+        modifier.pointerInput(Unit) {
+            var value = startState.value
+            detectVerticalDragGestures(
+                onDragStart = {
+                    value = startState.value.coerceIn(0.05f, 1f)
+                    changeState.value(value)
+                },
+                onVerticalDrag = { _, drag ->
+                    value = brightnessAfterDrag(value, -drag, size.height.toFloat())
+                    changeState.value(value)
+                },
+                onDragEnd = { finishState.value() },
+                onDragCancel = { finishState.value() }
+            )
+        }
+    )
+}
+
+@Composable
+private fun SpeedEdge(
+    rate: Float,
+    onChange: (Float) -> Unit,
+    onFinish: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val changeState = rememberUpdatedState(onChange)
+    val finishState = rememberUpdatedState(onFinish)
+    val startState = rememberUpdatedState(rate)
+    Box(
+        modifier.pointerInput(Unit) {
+            var value = startState.value
+            detectHorizontalDragGestures(
+                onDragStart = {
+                    value = startState.value
+                    changeState.value(value)
+                },
+                onHorizontalDrag = { _, drag ->
+                    value = speechRateAfterDrag(value, drag, size.width.toFloat())
+                    changeState.value(value)
+                },
+                onDragEnd = { finishState.value(value) },
+                onDragCancel = { finishState.value(value) }
+            )
+        }
     )
 }

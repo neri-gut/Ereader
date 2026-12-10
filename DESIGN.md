@@ -57,6 +57,8 @@ La preview del cambio es el propio `LazyColumn`, no un recuadro de ejemplo en Aj
 | Tap en margen / zona muerta del párrafo | Mostrar u ocultar cromo |
 | Tap en un párrafo | Seleccionar origen TTS (no abre menús) |
 | Scroll | Ocultar cromo si estaba visible |
+| Deslizar verticalmente el borde derecho con cromo visible | Ajustar brillo con confirmación visual |
+| Deslizar horizontalmente el borde inferior con cromo visible | Ajustar velocidad con confirmación visual |
 | Deslizar desde el borde izquierdo | Drawer (solo si el cromo está visible o el drawer ya abierto) |
 | Back | Si hay sheet/menú, cerrarlo; si el cromo está visible, ocultarlo; si no, volver a Biblioteca |
 

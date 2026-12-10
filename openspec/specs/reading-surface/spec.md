@@ -89,6 +89,14 @@ El lector SHALL usar los botones anterior/siguiente para navegar y SHALL NOT cam
 - **WHEN** el usuario se desplaza o mantiene pulsado un párrafo
 - **THEN** no cambia el origen de TTS hasta confirmar con un tap o un botón
 
+### Requirement: Bordes contextuales de lectura
+En texto extraído y PDF nativo, el lector SHALL permitir ajustar brillo desde el borde derecho y velocidad desde el borde inferior cuando el cromo está visible, con retroalimentación visual durante el gesto.
+
+#### Scenario: Gesto proporcional
+- **WHEN** el usuario arrastra dentro de una zona de 32dp
+- **THEN** el cambio es proporcional al tamaño de la zona, queda dentro de sus límites y se persiste al terminar
+- **AND** el gesto no cambia de párrafo
+
 ### Requirement: Reanudación coherente
 Al reanudar una lectura en pausa, el lector SHALL recuperar el foco de audio y conservar el párrafo seleccionado.
 
