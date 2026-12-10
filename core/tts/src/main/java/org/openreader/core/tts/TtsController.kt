@@ -53,6 +53,7 @@ class TtsController(
         override fun onMediaStop() = stop()
     })
     private var trackTitle: String = "OpenReader"
+    private val navigator = PlaybackNavigator()
 
     private val _state = MutableStateFlow<AudioState>(AudioState.Idle)
     val state: StateFlow<AudioState> = _state.asStateFlow()
@@ -89,7 +90,10 @@ class TtsController(
             }
         }
         scope.launch {
-            _state.collect { media.onAudioState(it) }
+            _state.collect { state ->
+                navigator.sync(state)
+                media.onAudioState(state)
+            }
         }
     }
 
@@ -145,12 +149,13 @@ class TtsController(
     }
 
     fun play(startIndex: Int) {
+        val start = navigator.moveTo(startIndex, paragraphs.size) ?: return
+        stop()
         if (!media.tryAcquireFocus()) {
             _state.value = AudioState.Error("Otro audio está usando la salida")
             return
         }
         media.setTitle(trackTitle)
-        stop()
         when (config.engineType) {
             TTSEngineType.SHERPA_ONNX_PIPER -> {
                 if (!isNeuralModelReady(config.selectedVoiceId)) {
@@ -163,13 +168,13 @@ class TtsController(
                         val dir = File(modelsDir, config.selectedVoiceId)
                         neural.prepare(dir)
                         neuralQueue.setSpeechRate(config.speechRate)
-                        neuralQueue.play(startIndex)
+                        neuralQueue.play(start)
                     } catch (error: Throwable) {
                         _state.value = AudioState.Error(error.message ?: "Fallo del motor neuronal")
                     }
                 }
             }
-            TTSEngineType.SYSTEM -> playSystem(startIndex)
+            TTSEngineType.SYSTEM -> playSystem(start)
         }
     }
 
@@ -186,6 +191,19 @@ class TtsController(
         }
     }
 
+    fun selectParagraph(index: Int) {
+        val selection = navigator.select(index, _state.value, paragraphs.size) ?: return
+        when (selection.action) {
+            SelectionAction.PLAY -> play(selection.index)
+            SelectionAction.PAUSE -> {
+                systemEngine.stop(emitState = false)
+                neuralQueue.stop(emitState = false)
+                _state.value = AudioState.Paused(selection.index)
+            }
+            SelectionAction.SET_ORIGIN -> Unit
+        }
+    }
+
     fun pause() {
         when (activeEngine) {
             TTSEngineType.SYSTEM -> systemEngine.pause()
@@ -194,27 +212,25 @@ class TtsController(
     }
 
     fun resume() {
+        val current = _state.value as? AudioState.Paused ?: return
         when (activeEngine) {
-            TTSEngineType.SYSTEM -> {
-                val index = when (val current = _state.value) {
-                    is AudioState.Paused -> current.paragraphIndex
-                    is AudioState.Playing -> current.paragraphIndex
-                    else -> 0
+            TTSEngineType.SYSTEM -> play(current.paragraphIndex)
+            TTSEngineType.SHERPA_ONNX_PIPER -> {
+                if (media.tryAcquireFocus()) {
+                    if (!neuralQueue.resume()) play(current.paragraphIndex)
+                } else {
+                    _state.value = AudioState.Error("Otro audio está usando la salida")
                 }
-                playSystem(index)
             }
-            TTSEngineType.SHERPA_ONNX_PIPER -> neuralQueue.resume()
         }
     }
 
     fun skipNext() {
-        val index = currentIndex() + 1
-        if (index < paragraphs.size) play(index)
+        navigator.next(_state.value, paragraphs.size)?.let(::play)
     }
 
     fun skipPrevious() {
-        val index = (currentIndex() - 1).coerceAtLeast(0)
-        play(index)
+        navigator.previous(_state.value, paragraphs.size)?.let(::play)
     }
 
     fun stop() {
@@ -230,12 +246,7 @@ class TtsController(
         media.release()
     }
 
-    fun currentIndex(): Int = when (val current = _state.value) {
-        is AudioState.Playing -> current.paragraphIndex
-        is AudioState.Paused -> current.paragraphIndex
-        is AudioState.Synthesizing -> current.paragraphIndex
-        else -> 0
-    }
+    fun currentIndex(): Int = navigator.currentIndex(_state.value)
 
     fun isNeuralModelReady(voiceId: String): Boolean {
         val dir = File(modelsDir, voiceId)

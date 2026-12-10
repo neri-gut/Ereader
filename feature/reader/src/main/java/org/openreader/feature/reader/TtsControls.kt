@@ -8,9 +8,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
@@ -18,7 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,7 +48,7 @@ fun TtsControls(
 ) {
     val playing = audioState is AudioState.Playing || audioState is AudioState.Synthesizing
     val paused = audioState is AudioState.Paused
-    var rateOpen by remember { mutableStateOf(false) }
+    var rateOpen by rememberSaveable { mutableStateOf(false) }
     val tint = palette.text
     val engineName = when (config.engineType) {
         TTSEngineType.SYSTEM -> "Sistema"
@@ -65,7 +66,7 @@ fun TtsControls(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onPrevious) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Anterior", tint = tint)
+                Icon(Icons.Filled.SkipPrevious, contentDescription = "Párrafo anterior", tint = tint)
             }
             IconButton(
                 onClick = {
@@ -76,17 +77,21 @@ fun TtsControls(
                     }
                 },
                 modifier = Modifier.semantics {
-                    contentDescription = if (playing) "Pausa" else "Leer"
+                    contentDescription = when {
+                        playing -> "Pausar"
+                        paused -> "Reanudar"
+                        else -> "Leer"
+                    }
                 }
             ) {
-                if (playing) {
-                    Text("II", color = tint, fontSize = 16.sp)
-                } else {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = "Leer", tint = tint)
-                }
+                Icon(
+                    if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = null,
+                    tint = tint
+                )
             }
             IconButton(onClick = onNext) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Siguiente", tint = tint)
+                Icon(Icons.Filled.SkipNext, contentDescription = "Párrafo siguiente", tint = tint)
             }
             Text(
                 text = "$engineName · $voiceLabel",

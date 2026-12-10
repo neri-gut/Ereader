@@ -102,4 +102,63 @@ class ParagraphNormalizerTest {
             joined
         )
     }
+
+    @Test
+    fun unfinishedBlockIsJoinedInsteadOfEmittedAsSmallParagraph() {
+        val chunk = ParagraphNormalizer.processPage(
+            "Este párrafo necesita\ncontinuar\n\nEn el siguiente bloque.",
+            emptySet(),
+            ""
+        )
+        assertEquals(
+            listOf("Este párrafo necesita continuar En el siguiente bloque."),
+            chunk.paragraphs
+        )
+        assertEquals("", chunk.carry)
+    }
+
+    @Test
+    fun standaloneHeadingIsNotMergedWithBody() {
+        val chunk = ParagraphNormalizer.processPage(
+            "Introducción\n\nEl contenido desarrolla el tema completo.",
+            emptySet(),
+            ""
+        )
+        assertEquals(
+            listOf("Introducción", "El contenido desarrolla el tema completo."),
+            chunk.paragraphs
+        )
+    }
+
+    @Test
+    fun carryJoinsUppercaseContinuationOnNextPage() {
+        val first = ParagraphNormalizer.processPage(
+            "El párrafo comienza aquí\nContinúa en la página siguiente",
+            emptySet(),
+            ""
+        )
+        val second = ParagraphNormalizer.processPage(
+            "Y termina correctamente.",
+            emptySet(),
+            first.carry
+        )
+        assertEquals(
+            listOf("El párrafo comienza aquí Continúa en la página siguiente Y termina correctamente."),
+            second.paragraphs
+        )
+    }
+
+    @Test
+    fun emptyPageKeepsIncompleteCarry() {
+        val chunk = ParagraphNormalizer.processPage("", emptySet(), "Una frase incompleta")
+        assertTrue(chunk.paragraphs.isEmpty())
+        assertEquals("Una frase incompleta", chunk.carry)
+    }
+
+    @Test
+    fun lowercaseFragmentIsNotTreatedAsHeading() {
+        val chunk = ParagraphNormalizer.processPage("fragmento incompleto", emptySet(), "")
+        assertTrue(chunk.paragraphs.isEmpty())
+        assertEquals("fragmento incompleto", chunk.carry)
+    }
 }

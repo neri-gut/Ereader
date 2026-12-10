@@ -10,31 +10,20 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BrightnessHigh
-import androidx.compose.material.icons.filled.FormatListNumbered
-import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -43,36 +32,28 @@ import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSiz
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.E
-import kotlin.math.abs
-import kotlin.math.ln
-import kotlin.math.roundToInt
-import kotlinx.coroutines.withTimeoutOrNull
 import org.openreader.core.model.AudioState
 import org.openreader.core.model.ParagraphData
 import org.openreader.core.model.ReaderTheme
@@ -110,9 +91,8 @@ fun ReaderScreen(
     val expanded = widthSizeClass == WindowWidthSizeClass.Expanded
     val palette = colorsFor(theme.type)
     val view = LocalView.current
-    var readingSheet by remember { mutableStateOf(false) }
-    var liveBrightness by remember(screenBrightness) { mutableStateOf(screenBrightness) }
-    var hud by remember { mutableStateOf<ReaderHud?>(null) }
+    var readingSheet by rememberSaveable { mutableStateOf(false) }
+    var liveBrightness by rememberSaveable(screenBrightness) { mutableStateOf(screenBrightness) }
     SideEffect {
         val window = (view.context as? Activity)?.window ?: return@SideEffect
         val attrs = window.attributes
@@ -146,11 +126,7 @@ fun ReaderScreen(
             onSelectParagraph = onSelectParagraph,
             onToggleChrome = onToggleChrome,
             onShowChrome = onShowChrome,
-            onScrubParagraph = { index ->
-                hud = index?.let {
-                    ReaderHud(Icons.Filled.FormatListNumbered, "${it + 1}")
-                }
-            },
+            onHideChrome = onHideChrome,
             modifier = Modifier.fillMaxSize()
         )
         if (state.loading) {
@@ -221,84 +197,29 @@ fun ReaderScreen(
                 }
             }
         }
-        Box(
-            Modifier
-                .align(Alignment.CenterStart)
-                .width(48.dp)
-                .fillMaxHeight()
-                .padding(top = 96.dp)
-                .clickable(onClick = onToggleChrome)
-        )
-        if (state.chromeVisible) {
-            BrightnessEdge(
-                brightness = liveBrightness,
-                onChange = { value ->
-                    liveBrightness = value
-                    hud = ReaderHud(Icons.Filled.BrightnessHigh, "${(value * 100).roundToInt()}%")
-                },
-                onFinish = {
-                    onBrightnessChange(liveBrightness)
-                    hud = null
-                },
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .width(48.dp)
-                    .fillMaxHeight()
-                    .padding(top = 96.dp, bottom = 96.dp)
+        AnimatedVisibility(
+            visible = state.chromeVisible && state.showTtsBar,
+            enter = fadeIn() + slideInVertically { it },
+            exit = fadeOut() + slideOutVertically { it },
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
+            TtsControls(
+                audioState = audioState,
+                config = ttsConfig,
+                voiceLabel = voiceLabel,
+                palette = palette,
+                onPlay = onPlay,
+                onPause = onPause,
+                onResume = onResume,
+                onPrevious = onPrevious,
+                onNext = onNext,
+                onRateChange = { onTtsChange(ttsConfig.copy(speechRate = it)) },
+                onOpenVoices = onOpenVoices
             )
-        }
-        hud?.let { current ->
-            Row(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .background(palette.background.copy(alpha = 0.72f))
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(current.icon, contentDescription = null, tint = palette.text)
-                Text(current.value, color = palette.text, fontSize = 20.sp)
-            }
-        }
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-            if (state.chromeVisible) {
-                SpeedEdge(
-                    rate = ttsConfig.speechRate,
-                    onChange = { value ->
-                        hud = ReaderHud(Icons.Filled.Speed, "${"%.1f".format(value)}×")
-                    },
-                    onFinish = { value ->
-                        onTtsChange(ttsConfig.copy(speechRate = value))
-                        hud = null
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(24.dp)
-                )
-            }
-            AnimatedVisibility(
-                visible = state.chromeVisible && state.showTtsBar,
-                enter = fadeIn() + slideInVertically { it },
-                exit = fadeOut() + slideOutVertically { it }
-            ) {
-                TtsControls(
-                    audioState = audioState,
-                    config = ttsConfig,
-                    voiceLabel = voiceLabel,
-                    palette = palette,
-                    onPlay = onPlay,
-                    onPause = onPause,
-                    onResume = onResume,
-                    onPrevious = onPrevious,
-                    onNext = onNext,
-                    onRateChange = { onTtsChange(ttsConfig.copy(speechRate = it)) },
-                    onOpenVoices = onOpenVoices
-                )
-            }
         }
         if (state.error == "NEEDS_VOICE" && state.chromeVisible) {
             Text(
-                "Elige una voz en el control de audio.",
+                "Elige una voz en el control de audio",
                 color = palette.text,
                 fontSize = 13.sp,
                 modifier = Modifier
@@ -317,11 +238,13 @@ fun ReaderScreen(
             ThemeSettingsPanel(
                 theme = theme,
                 expandedLayout = expanded,
-                onChange = onThemeChange
+                brightness = liveBrightness,
+                onChange = onThemeChange,
+                onBrightnessPreview = { liveBrightness = it },
+                onBrightnessChange = onBrightnessChange
             )
         }
     }
-
 }
 
 @Composable
@@ -333,7 +256,7 @@ private fun ReaderBody(
     onSelectParagraph: (Int) -> Unit,
     onToggleChrome: () -> Unit,
     onShowChrome: () -> Unit,
-    onScrubParagraph: (Int?) -> Unit,
+    onHideChrome: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = colorsFor(theme.type)
@@ -345,7 +268,7 @@ private fun ReaderBody(
                 pageMode = state.pdfPageMode,
                 showChrome = state.chromeVisible,
                 onToggleChrome = onToggleChrome,
-                onUserScroll = {},
+                onUserScroll = onHideChrome,
                 modifier = Modifier.fillMaxSize()
             )
             state.paragraphs.isNotEmpty() -> ContinuousText(
@@ -357,10 +280,10 @@ private fun ReaderBody(
                 onSelectParagraph = onSelectParagraph,
                 onToggleChrome = onToggleChrome,
                 onShowChrome = onShowChrome,
-                onScrubParagraph = onScrubParagraph
+                onHideChrome = onHideChrome
             )
             state.error != null && state.error != "NEEDS_VOICE" -> Text(
-                state.error ?: "",
+                state.error,
                 color = palette.text,
                 modifier = Modifier
                     .padding(24.dp)
@@ -385,7 +308,7 @@ private fun ContinuousText(
     onSelectParagraph: (Int) -> Unit,
     onToggleChrome: () -> Unit,
     onShowChrome: () -> Unit,
-    onScrubParagraph: (Int?) -> Unit
+    onHideChrome: () -> Unit
 ) {
     val palette = colorsFor(theme.type)
     val font = readerFontFamily(theme.fontFamily)
@@ -393,207 +316,118 @@ private fun ContinuousText(
         initialFirstVisibleItemIndex = currentParagraph.coerceIn(0, (paragraphs.size - 1).coerceAtLeast(0))
     )
     val showChromeState = rememberUpdatedState(onShowChrome)
+    val hideChromeState = rememberUpdatedState(onHideChrome)
     val revealDistance = with(LocalDensity.current) { 24.dp.toPx() }
     val revealOnPull = remember(revealDistance) {
         var pulled = 0f
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 if (source != NestedScrollSource.Drag) return Offset.Zero
-                if (available.y > 0f) {
+                if (available.y < 0f) {
+                    hideChromeState.value()
+                    pulled = 0f
+                } else if (available.y > 0f) {
                     pulled += available.y
                     if (pulled >= revealDistance) {
                         showChromeState.value()
                         pulled = 0f
                     }
-                } else {
-                    pulled = 0f
                 }
                 return Offset.Zero
             }
         }
     }
+    var previousParagraph by rememberSaveable { mutableStateOf(-1) }
     LaunchedEffect(currentParagraph, paragraphs.size) {
-        if (currentParagraph !in paragraphs.indices) return@LaunchedEffect
-        val visible = listState.layoutInfo.visibleItemsInfo.any { it.index == currentParagraph }
-        if (!visible) {
+        val visible = listState.layoutInfo.visibleItemsInfo.mapTo(mutableSetOf()) { it.index }
+        if (shouldAutoScroll(currentParagraph, previousParagraph, visible, paragraphs.size)) {
             listState.animateScrollToItem(currentParagraph)
         }
+        previousParagraph = currentParagraph
     }
     val maxWidth = if (expanded) theme.maxContainerWidthRem.rem else 48.rem
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(vertical = 72.dp),
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxHeight()
             .widthIn(max = maxWidth)
+            .fillMaxWidth()
             .nestedScroll(revealOnPull)
     ) {
-        itemsIndexed(paragraphs, key = { _, item -> item.id }) { index, paragraph ->
-            val playing = audioState as? AudioState.Playing
-            val highlight = playing != null && playing.paragraphIndex == index
-            val annotated = buildAnnotatedString {
-                if (highlight) {
-                    val start = playing.startCharOffset.coerceIn(0, paragraph.text.length)
-                    val end = playing.endCharOffset.coerceIn(start, paragraph.text.length)
-                    append(paragraph.text.substring(0, start))
-                    withStyle(SpanStyle(background = palette.highlight, fontWeight = FontWeight.Medium)) {
-                        append(paragraph.text.substring(start, end))
-                    }
-                    append(paragraph.text.substring(end))
-                } else {
-                    append(paragraph.text)
-                }
+        itemsIndexed(
+            items = paragraphs,
+            key = { _, item -> item.id },
+            contentType = { _, _ -> "paragraph" }
+        ) { index, paragraph ->
+            val playing = (audioState as? AudioState.Playing)?.takeIf { it.paragraphIndex == index }
+            Column {
+                ParagraphItem(
+                    paragraph = paragraph,
+                    index = index,
+                    selected = currentParagraph == index,
+                    highlight = playing?.let {
+                        highlightRange(paragraph.text.length, it.startCharOffset, it.endCharOffset)
+                    },
+                    palette = palette,
+                    theme = theme,
+                    font = font,
+                    onSelect = onSelectParagraph
+                )
+                Spacer(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(16.dp)
+                        .clickable(onClick = onToggleChrome)
+                )
             }
-            Text(
-                text = annotated,
-                color = palette.text,
-                fontFamily = font,
-                fontSize = theme.fontSizeSp.sp,
-                lineHeight = (theme.fontSizeSp * theme.lineHeightMultiplier).sp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .paragraphScrub(
-                        index = index,
-                        lastIndex = paragraphs.lastIndex,
-                        onSelect = onSelectParagraph,
-                        onScrub = onScrubParagraph
-                    )
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 16.dp)
-                    .semantics {
-                        if (index == currentParagraph) {
-                            contentDescription = "Párrafo ${index + 1} seleccionado"
-                        }
-                    }
-                    .background(
-                        when {
-                            highlight -> palette.highlight.copy(alpha = 0.55f)
-                            index == currentParagraph -> palette.highlight.copy(alpha = 0.35f)
-                            else -> palette.background
-                        }
-                    )
-            )
         }
     }
 }
 
-private data class ReaderHud(val icon: ImageVector, val value: String)
-
-private fun Modifier.paragraphScrub(
+@Composable
+private fun ParagraphItem(
+    paragraph: ParagraphData,
     index: Int,
-    lastIndex: Int,
-    onSelect: (Int) -> Unit,
-    onScrub: (Int?) -> Unit
-): Modifier = pointerInput(index, lastIndex) {
-    val slop = viewConfiguration.touchSlop
-    val fullTravel = 220.dp.toPx()
-    awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false)
-        val origin = down.position
-        val held = withTimeoutOrNull(350) {
-            var change = down
-            while (true) {
-                if (!change.pressed) return@withTimeoutOrNull 1
-                if ((change.position - origin).getDistance() > slop) return@withTimeoutOrNull 2
-                val event = awaitPointerEvent()
-                change = event.changes.firstOrNull { it.id == down.id } ?: return@withTimeoutOrNull 2
-            }
-            @Suppress("UNREACHABLE_CODE")
-            2
-        }
-        if (held == null) {
-            var current = index
-            onScrub(current)
-            while (true) {
-                val event = awaitPointerEvent()
-                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                if (!change.pressed) break
-                change.consume()
-                val next = paragraphAtTravel(
-                    start = index,
-                    lastIndex = lastIndex,
-                    dy = change.position.y - origin.y,
-                    fullTravel = fullTravel
+    selected: Boolean,
+    highlight: HighlightRange?,
+    palette: ThemeColors,
+    theme: ReaderTheme,
+    font: androidx.compose.ui.text.font.FontFamily,
+    onSelect: (Int) -> Unit
+) {
+    val text = remember(paragraph.text, highlight, palette.highlight) {
+        buildAnnotatedString {
+            append(paragraph.text)
+            if (highlight != null && highlight.end > highlight.start) {
+                addStyle(
+                    SpanStyle(background = palette.highlight),
+                    highlight.start,
+                    highlight.end
                 )
-                if (next != current) {
-                    current = next
-                    onScrub(current)
-                }
             }
-            onSelect(current)
-            onScrub(null)
-        } else if (held == 1) {
-            onSelect(index)
         }
     }
-}
-
-private fun paragraphAtTravel(start: Int, lastIndex: Int, dy: Float, fullTravel: Float): Int {
-    val reach = if (dy >= 0f) lastIndex - start else start
-    if (reach <= 0 || fullTravel <= 0f) return start
-    val t = (abs(dy) / fullTravel).coerceIn(0f, 1f)
-    val curved = ln(1f + t * (E.toFloat() - 1f))
-    val delta = (curved * reach).roundToInt()
-    return (start + if (dy >= 0f) delta else -delta).coerceIn(0, lastIndex)
-}
-
-@Composable
-private fun BrightnessEdge(
-    brightness: Float,
-    onChange: (Float) -> Unit,
-    onFinish: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val changeState = rememberUpdatedState(onChange)
-    val finishState = rememberUpdatedState(onFinish)
-    val startState = rememberUpdatedState(if (brightness < 0f) 0.6f else brightness)
-    Box(
-        modifier.pointerInput(Unit) {
-                var value = startState.value
-                detectVerticalDragGestures(
-                    onDragStart = {
-                        value = startState.value.coerceIn(0.05f, 1f)
-                        changeState.value(value)
-                    },
-                    onVerticalDrag = { _, drag ->
-                        value = (value - drag / 500f).coerceIn(0.05f, 1f)
-                        changeState.value(value)
-                    },
-                    onDragEnd = { finishState.value() },
-                    onDragCancel = { finishState.value() }
-                )
-            }
-    )
-}
-
-@Composable
-private fun SpeedEdge(
-    rate: Float,
-    onChange: (Float) -> Unit,
-    onFinish: (Float) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val changeState = rememberUpdatedState(onChange)
-    val finishState = rememberUpdatedState(onFinish)
-    val startState = rememberUpdatedState(rate)
-    Box(
-        modifier.pointerInput(Unit) {
-                var value = startState.value
-                detectHorizontalDragGestures(
-                    onDragStart = {
-                        value = startState.value
-                        changeState.value(value)
-                    },
-                    onHorizontalDrag = { _, drag ->
-                        value = (value + drag / 280f).coerceIn(
-                            TTSConfig.MIN_SPEECH_RATE,
-                            TTSConfig.MAX_SPEECH_RATE
-                        )
-                        changeState.value(value)
-                    },
-                    onDragEnd = { finishState.value(value) },
-                    onDragCancel = { finishState.value(value) }
-                )
+    Text(
+        text = text,
+        color = palette.text,
+        fontFamily = font,
+        fontSize = theme.fontSizeSp.sp,
+        lineHeight = (theme.fontSizeSp * theme.lineHeightMultiplier).sp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .background(
+                when {
+                    highlight != null -> palette.highlight.copy(alpha = 0.35f)
+                    selected -> palette.highlight.copy(alpha = 0.18f)
+                    else -> palette.background
+                }
+            )
+            .clickable { onSelect(index) }
+            .padding(vertical = 8.dp)
+            .semantics {
+                if (selected) stateDescription = "Párrafo ${index + 1} seleccionado"
             }
     )
 }

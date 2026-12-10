@@ -68,10 +68,37 @@ El preview nativo SHALL ser un modo explícito y reversible, no el default.
 
 Un tap sobre el cuerpo de un párrafo SHALL solo actualizar el origen de TTS/progreso.
 
-#### Scenario: Elegir origen
+#### Scenario: Elegir origen en reposo
 - **WHEN** el usuario toca el texto de un párrafo
-- **THEN** ese índice queda como `currentParagraph`
+- **THEN** ese índice queda como `currentParagraph` y como origen de `TtsController`
 - **AND** no se abre el drawer ni el sheet
+
+#### Scenario: Elegir origen durante reproducción
+- **WHEN** el usuario toca otro párrafo mientras TTS reproduce o sintetiza
+- **THEN** la reproducción cambia al párrafo elegido
+
+#### Scenario: Elegir origen en pausa
+- **WHEN** el usuario toca otro párrafo mientras TTS está en pausa
+- **THEN** el origen cambia sin reanudar el audio
+- **AND** el siguiente play o resume usa ese párrafo
+
+### Requirement: Navegación explícita entre párrafos
+El lector SHALL usar los botones anterior/siguiente para navegar y SHALL NOT cambiar de párrafo mediante un arrastre sobre el texto.
+
+#### Scenario: Scroll sin navegación accidental
+- **WHEN** el usuario se desplaza o mantiene pulsado un párrafo
+- **THEN** no cambia el origen de TTS hasta confirmar con un tap o un botón
+
+### Requirement: Reanudación coherente
+Al reanudar una lectura en pausa, el lector SHALL recuperar el foco de audio y conservar el párrafo seleccionado.
+
+#### Scenario: Motor neuronal
+- **WHEN** se reanuda un párrafo neuronal pausado
+- **THEN** continúa el buffer pausado y el rango resaltado no vuelve a cero
+
+#### Scenario: Motor del sistema
+- **WHEN** se reanuda un párrafo del sistema pausado
+- **THEN** el párrafo actual vuelve a reproducirse desde el inicio con el foco recuperado
 
 ### Requirement: Resaltado de reproducción
 

@@ -47,7 +47,7 @@ class TtsQueueManager(
         val items = paragraphs
         if (items.isEmpty()) return
         paused = false
-        stopInternal(keepState = false)
+        stopInternal()
         val start = startIndex.coerceIn(0, items.lastIndex)
         playbackJob = scope.launch {
             val channel = Channel<PcmBuffer>(capacity = CHANNEL_CAPACITY)
@@ -107,29 +107,33 @@ class TtsQueueManager(
         }
         paused = true
         sink.pause()
-        _state.value = AudioState.Paused(index)
+        _state.value = AudioState.Paused(
+            paragraphIndex = index,
+            startCharOffset = (current as? AudioState.Playing)?.startCharOffset ?: 0,
+            endCharOffset = (current as? AudioState.Playing)?.endCharOffset ?: 0
+        )
     }
 
-    fun resume() {
-        val current = _state.value
-        if (current is AudioState.Paused) {
-            paused = false
-            sink.resumePlayback()
-            _state.value = AudioState.Playing(
-                paragraphIndex = current.paragraphIndex,
-                startCharOffset = 0,
-                endCharOffset = 0
-            )
-        }
+    fun resume(): Boolean {
+        val current = _state.value as? AudioState.Paused ?: return false
+        if (playbackJob?.isActive != true) return false
+        paused = false
+        sink.resumePlayback()
+        _state.value = AudioState.Playing(
+            paragraphIndex = current.paragraphIndex,
+            startCharOffset = current.startCharOffset,
+            endCharOffset = current.endCharOffset
+        )
+        return true
     }
 
     fun skipTo(index: Int) {
         play(index)
     }
 
-    fun stop() {
-        stopInternal(keepState = false)
-        _state.value = AudioState.Idle
+    fun stop(emitState: Boolean = true) {
+        stopInternal()
+        if (emitState) _state.value = AudioState.Idle
     }
 
     fun release() {
@@ -138,13 +142,10 @@ class TtsQueueManager(
         synthesizer.release()
     }
 
-    private fun stopInternal(keepState: Boolean) {
+    private fun stopInternal() {
         playbackJob?.cancel()
         playbackJob = null
         sink.stop()
-        if (!keepState) {
-            // state assigned by caller
-        }
     }
 
     companion object {

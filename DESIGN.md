@@ -20,7 +20,7 @@ App shell (drawer)
 │     ├── overlay superior (ocultable)
 │     ├── columna de texto
 │     ├── overlay TTS (ocultable; franja mínima si reproduce)
-│     └── sheet de lectura (tema / tipografía)
+│     └── sheet de lectura (tema / tipografía / brillo)
 ├── Voces          → preparar el oído, no leer
 └── Ajustes        → preferencias persistentes (misma fuente de verdad)
 ```

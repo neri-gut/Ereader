@@ -17,7 +17,9 @@ sealed interface AudioState {
     ) : AudioState
 
     data class Paused(
-        val paragraphIndex: Int
+        val paragraphIndex: Int,
+        val startCharOffset: Int = 0,
+        val endCharOffset: Int = 0
     ) : AudioState
 
     data class Error(

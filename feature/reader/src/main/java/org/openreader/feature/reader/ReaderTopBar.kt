@@ -39,7 +39,7 @@ fun ReaderTopBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(palette.background.copy(alpha = 0.28f))
+            .background(palette.background.copy(alpha = 0.96f))
             .statusBarsPadding()
             .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically

@@ -40,8 +40,8 @@ class PdfTextExtractor(
         PDDocument.load(file).use { document ->
             document.resourceCache = DiscardingResourceCache()
             val stripper = PDFTextStripper().apply {
-                sortByPosition = false
-                paragraphEnd = "\n"
+                sortByPosition = true
+                paragraphEnd = "\n\n"
             }
             val total = document.numberOfPages
             val begin = startPage.coerceIn(1, total + 1)

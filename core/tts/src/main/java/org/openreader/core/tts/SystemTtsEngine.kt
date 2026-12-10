@@ -148,10 +148,10 @@ class SystemTtsEngine(
         onState(AudioState.Paused(currentIndex))
     }
 
-    fun stop() {
+    fun stop(emitState: Boolean = true) {
         session.incrementAndGet()
         tts.stop()
-        onState(AudioState.Idle)
+        if (emitState) onState(AudioState.Idle)
     }
 
     fun release() {

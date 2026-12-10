@@ -73,7 +73,7 @@ object ParagraphNormalizer {
         }
         val emitted = mutableListOf<String>()
         var pending = carry
-        blocks.forEachIndexed { index, block ->
+        blocks.forEach { block ->
             val lines = pageLines(block)
                 .filterNot { line -> isPageNumber(line) || canonicalize(line) in repeated }
             val joined = joinLines(lines)
@@ -83,13 +83,9 @@ object ParagraphNormalizer {
                 else -> mergeCarry(pending, joined)
             }
             val parts = splitParagraphs(combined)
-            val lastBlock = index == blocks.lastIndex
-            if (!lastBlock) {
-                emitted += parts
+            if (parts.isEmpty()) {
                 pending = ""
-            } else if (parts.isEmpty()) {
-                pending = ""
-            } else if (endsSentence(parts.last())) {
+            } else if (endsSentence(parts.last()) || isStandaloneHeading(lines, parts.last())) {
                 emitted += parts
                 pending = ""
             } else {
@@ -156,6 +152,9 @@ object ParagraphNormalizer {
     private fun endsSentence(text: String): Boolean =
         text.isNotBlank() && SENTENCE_END.containsMatchIn(text.trim())
 
+    private fun isStandaloneHeading(lines: List<String>, text: String): Boolean =
+        lines.size == 1 && text.length <= MAX_HEADING_LENGTH && text.firstOrNull()?.isUpperCase() == true
+
     private fun shouldJoinWrappedLine(current: String, next: String): Boolean {
         if (current.isEmpty() || next.isEmpty()) return false
         if (SENTENCE_END.containsMatchIn(current)) return false
@@ -169,8 +168,7 @@ object ParagraphNormalizer {
         val dehyphenated = dehyphenate(carry, first)
         val mergedHead = when {
             dehyphenated != null -> dehyphenated
-            shouldJoinWrappedLine(carry, first) -> "$carry $first"
-            else -> "$carry\n\n$first"
+            else -> "$carry $first"
         }
         return if (rest.isEmpty()) mergedHead else "$mergedHead\n$rest"
     }
@@ -182,4 +180,5 @@ object ParagraphNormalizer {
     private val PARAGRAPH_BREAK = Regex("\\n\\s*\\n+")
     private val SENTENCE_END = Regex("""[.!?…»"”']$""")
     private val PAGE_NUMBER = Regex("""^(?:página|page)?\s*-?\s*\d+\s*-?$""", RegexOption.IGNORE_CASE)
+    private const val MAX_HEADING_LENGTH = 80
 }

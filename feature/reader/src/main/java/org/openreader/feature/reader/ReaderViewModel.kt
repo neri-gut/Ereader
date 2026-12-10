@@ -351,18 +351,15 @@ class ReaderViewModel(
     }
 
     fun selectParagraph(index: Int) {
+        if (index !in _uiState.value.paragraphs.indices) return
         _uiState.update {
             it.copy(
                 currentParagraph = index,
                 showNativePdf = false
             )
         }
+        ttsController.selectParagraph(index)
         persistProgress(index, 0)
-        when (ttsController.state.value) {
-            is AudioState.Playing,
-            is AudioState.Synthesizing -> ttsController.pause()
-            else -> Unit
-        }
     }
 
     fun updateTheme(theme: ReaderTheme) {
@@ -426,6 +423,7 @@ class ReaderViewModel(
 
     private fun charOffset(state: AudioState): Int = when (state) {
         is AudioState.Playing -> state.startCharOffset
+        is AudioState.Paused -> state.startCharOffset
         else -> 0
     }
 
