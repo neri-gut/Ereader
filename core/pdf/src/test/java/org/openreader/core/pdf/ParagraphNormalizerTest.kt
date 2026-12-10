@@ -156,6 +156,25 @@ class ParagraphNormalizerTest {
     }
 
     @Test
+    fun uppercaseWrappedLineIsNotStandaloneHeading() {
+        val chunk = ParagraphNormalizer.processPage(
+            "Contento, me enderecé en la silla de montar y le di a\n\n" +
+                "Chickadee una palmadita suave en el cuello antes de\n\n" +
+                "girarme para echar un vistazo a mi pequeño grupo.",
+            emptySet(),
+            ""
+        )
+        assertEquals(
+            listOf(
+                "Contento, me enderecé en la silla de montar y le di a " +
+                    "Chickadee una palmadita suave en el cuello antes de " +
+                    "girarme para echar un vistazo a mi pequeño grupo."
+            ),
+            chunk.paragraphs
+        )
+    }
+
+    @Test
     fun lowercaseFragmentIsNotTreatedAsHeading() {
         val chunk = ParagraphNormalizer.processPage("fragmento incompleto", emptySet(), "")
         assertTrue(chunk.paragraphs.isEmpty())

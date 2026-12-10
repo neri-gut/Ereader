@@ -153,7 +153,7 @@ object ParagraphNormalizer {
         text.isNotBlank() && SENTENCE_END.containsMatchIn(text.trim())
 
     private fun isStandaloneHeading(lines: List<String>, text: String): Boolean =
-        lines.size == 1 && text.length <= MAX_HEADING_LENGTH && text.firstOrNull()?.isUpperCase() == true
+        lines.size == 1 && text.length <= MAX_HEADING_LENGTH && STRUCTURED_HEADING.matches(text)
 
     private fun shouldJoinWrappedLine(current: String, next: String): Boolean {
         if (current.isEmpty() || next.isEmpty()) return false
@@ -180,5 +180,9 @@ object ParagraphNormalizer {
     private val PARAGRAPH_BREAK = Regex("\\n\\s*\\n+")
     private val SENTENCE_END = Regex("""[.!?…»"”']$""")
     private val PAGE_NUMBER = Regex("""^(?:página|page)?\s*-?\s*\d+\s*-?$""", RegexOption.IGNORE_CASE)
+    private val STRUCTURED_HEADING = Regex(
+        """(?:capítulo|chapter|parte|part|sección|section|prólogo|prologue|epílogo|epilogue|introducción|introduction)(?:\s+(?:\d+|[ivxlcdm]+))?""",
+        RegexOption.IGNORE_CASE
+    )
     private const val MAX_HEADING_LENGTH = 80
 }

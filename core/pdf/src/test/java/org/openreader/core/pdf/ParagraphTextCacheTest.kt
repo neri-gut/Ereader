@@ -51,6 +51,17 @@ class ParagraphTextCacheTest {
     }
 
     @Test
+    fun versionFourCacheIsDiscardedAfterHeadingFix() {
+        val root = Files.createTempDirectory("openreader-extracts").toFile()
+        val hash = "f".repeat(64)
+        val file = root.resolve("$hash.txt")
+        file.writeText("openreader-paragraphs 4\nnextPage=2\ndone=0\ncarry=\n---\n0\t1\tFragmento antiguo\n")
+        val cache = ParagraphTextCache(root)
+        assertNull(cache.load(hash))
+        assertEquals(false, file.exists())
+    }
+
+    @Test
     fun missingHashReturnsNull() {
         val root = Files.createTempDirectory("openreader-extracts").toFile()
         val cache = ParagraphTextCache(root)

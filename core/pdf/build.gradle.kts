@@ -18,6 +18,9 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 dependencies {
@@ -26,4 +29,25 @@ dependencies {
     implementation(libs.pdfbox.android)
     implementation(libs.kotlinx.coroutines.android)
     testImplementation(libs.junit)
+}
+
+val pdfBoxTestArtifact = configurations.detachedConfiguration(
+    dependencies.create(libs.pdfbox.android.get())
+)
+val unpackPdfBoxTestAssets = tasks.register<Copy>("unpackPdfBoxTestAssets") {
+    from({ pdfBoxTestArtifact.map { zipTree(it) } }) {
+        include("assets/**")
+        includeEmptyDirs = false
+        eachFile { path = path.removePrefix("assets/") }
+    }
+    into(layout.buildDirectory.dir("pdfbox-test-assets"))
+}
+
+android.sourceSets.getByName("test").resources.srcDir(
+    unpackPdfBoxTestAssets.map { it.destinationDir }
+)
+tasks.matching {
+    it.name == "testDebugUnitTest" || it.name == "processDebugUnitTestJavaRes"
+}.configureEach {
+    dependsOn(unpackPdfBoxTestAssets)
 }

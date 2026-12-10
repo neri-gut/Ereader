@@ -149,7 +149,7 @@ class ParagraphTextCache(private val root: File) {
     }
 
     companion object {
-        private const val HEADER = "openreader-paragraphs 4"
+        private const val HEADER = "openreader-paragraphs 5"
         private const val BODY = "---"
         private val HASH = Regex("^[0-9a-fA-F]{16,128}$")
     }
