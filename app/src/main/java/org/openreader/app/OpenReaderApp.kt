@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -32,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
@@ -50,6 +52,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -182,7 +186,10 @@ fun OpenReaderApp(
             drawerState = drawerState,
             gesturesEnabled = tab != AppTab.READER || readerState.chromeVisible || drawerState.isOpen,
             drawerContent = {
-                ModalDrawerSheet(drawerContainerColor = MaterialTheme.colorScheme.surface) {
+                ModalDrawerSheet(
+                    drawerContainerColor = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.widthIn(max = 320.dp)
+                ) {
                     Text(
                         text = "OpenReader",
                         style = MaterialTheme.typography.titleLarge,
@@ -198,6 +205,7 @@ fun OpenReaderApp(
                         label = "Seguir leyendo",
                         icon = Icons.Filled.PlayArrow,
                         selected = tab == AppTab.READER,
+                        enabled = bookOpen,
                         onClick = { goTo(AppTab.READER) }
                     )
                     DrawerDestination(
@@ -378,12 +386,23 @@ private fun DrawerDestination(
     label: String,
     icon: ImageVector,
     selected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    enabled: Boolean = true
 ) {
+    val disabledContent = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     NavigationDrawerItem(
         label = { Text(label) },
         selected = selected,
         icon = { Icon(icon, contentDescription = null) },
-        onClick = onClick
+        onClick = { if (enabled) onClick() },
+        colors = if (enabled) {
+            NavigationDrawerItemDefaults.colors()
+        } else {
+            NavigationDrawerItemDefaults.colors(
+                unselectedTextColor = disabledContent,
+                unselectedIconColor = disabledContent
+            )
+        },
+        modifier = Modifier.semantics { if (!enabled) disabled() }
     )
 }

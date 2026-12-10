@@ -31,3 +31,15 @@ Cada tarjeta SHALL mostrar avance si hay `totalParagraphs > 0`. El vacío SHALL 
 ### Requirement: Biblioteca no rediseña el lector
 
 Los filtros Todos / Recientes / Favoritos y la búsqueda SHALL permanecer. Este ciclo no cambia el modelo `LibraryDocument`.
+
+### Requirement: Carátulas sobrias y acciones alcanzables
+
+Las acciones sobre carátulas SHALL usar iconos Material con área táctil mínima de 48dp. Un documento sin imagen SHALL usar un placeholder neutro del tema, no un degradado con color derivado del nombre.
+
+#### Scenario: Documento sin portada
+- **WHEN** no se puede obtener una imagen del PDF
+- **THEN** se muestran iniciales sobre `surfaceVariant` sin colores arbitrarios
+
+#### Scenario: Progreso y texto consistentes
+- **WHEN** se muestra una tarjeta
+- **THEN** el título elimina solo la extensión final `.pdf`, reserva dos líneas y el porcentaje queda limitado al rango válido

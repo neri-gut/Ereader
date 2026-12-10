@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -30,12 +31,14 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -43,9 +46,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.openreader.core.model.DownloadState
@@ -69,9 +74,9 @@ fun DownloaderScreen(
     onCloseAdd: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var source by remember { mutableStateOf<VoiceSource?>(null) }
-    var language by remember { mutableStateOf<String?>(null) }
-    var gender by remember { mutableStateOf<VoiceGender?>(null) }
+    var source by rememberSaveable { mutableStateOf<VoiceSource?>(null) }
+    var language by rememberSaveable { mutableStateOf<String?>(null) }
+    var gender by rememberSaveable { mutableStateOf<VoiceGender?>(null) }
     var speakerFor by remember { mutableStateOf<VoiceModel?>(null) }
     var detail by remember { mutableStateOf<VoiceModel?>(null) }
     val browse = remember(state.neuralVoices, state.systemVoices, source, language, gender, selectedVoiceId) {
@@ -101,20 +106,47 @@ fun DownloaderScreen(
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 768.dp).fillMaxSize()) {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-                Text(
-                    text = active?.let { "En uso · ${it.name}" } ?: "En uso · voz del sistema",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.clickable(enabled = active != null) {
-                        val voice = active ?: return@clickable
-                        source = if (voice.engineType == TTSEngineType.SYSTEM) {
-                            VoiceSource.SYSTEM
-                        } else {
-                            VoiceSource.NEURAL
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(enabled = active != null) {
+                            val voice = active ?: return@clickable
+                            source = if (voice.engineType == TTSEngineType.SYSTEM) {
+                                VoiceSource.SYSTEM
+                            } else {
+                                VoiceSource.NEURAL
+                            }
+                            language = languageKey(voice.languageCode)
+                            gender = voice.gender
                         }
-                        language = languageKey(voice.languageCode)
-                        gender = voice.gender
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "Voz en uso",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                active?.name ?: "Voz del sistema",
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (active != null) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = "Ver en el catálogo"
+                            )
+                        }
                     }
-                )
+                }
                 if (browse.trail.isNotEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { stepBack() }) {
@@ -278,20 +310,23 @@ fun DownloaderScreen(
 
 @Composable
 private fun ChoiceRow(label: String, count: Int, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        Text(
-            count.toString(),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text(
+                count.toString(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
@@ -303,9 +338,9 @@ private fun AddVoiceSheet(
     onPiper: (String, String, VoiceGender) -> Unit,
     onImport: (Uri) -> Unit
 ) {
-    var id by remember { mutableStateOf("") }
-    var name by remember { mutableStateOf("") }
-    var gender by remember { mutableStateOf(VoiceGender.UNKNOWN) }
+    var id by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var gender by rememberSaveable { mutableStateOf(VoiceGender.UNKNOWN) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) onImport(uri)
     }
@@ -423,6 +458,10 @@ private fun VoiceCard(
         if (download is DownloadState.Failed) {
             Text(download.message, color = MaterialTheme.colorScheme.error)
         }
+        HorizontalDivider(
+            modifier = Modifier.padding(top = 8.dp),
+            color = MaterialTheme.colorScheme.outlineVariant
+        )
     }
 }
 

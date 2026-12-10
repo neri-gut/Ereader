@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -27,8 +28,14 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -39,18 +46,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import org.openreader.core.model.LibraryDocument
 
 private enum class LibraryFilter { ALL, RECENT, FAVORITES }
@@ -68,9 +74,9 @@ fun LibraryScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var query by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf(LibraryFilter.ALL) }
-    var addMenu by remember { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf(LibraryFilter.ALL) }
+    var addMenu by rememberSaveable { mutableStateOf(false) }
     val openDocument = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -130,10 +136,21 @@ fun LibraryScreen(
                 onValueChange = { query = it },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
+                    .padding(horizontal = 20.dp)
+                    .heightIn(max = 56.dp),
                 placeholder = { Text("Buscar por título") },
+                leadingIcon = {
+                    Icon(Icons.Filled.Search, contentDescription = null)
+                },
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { query = "" }) {
+                            Icon(Icons.Filled.Close, contentDescription = "Limpiar búsqueda")
+                        }
+                    }
+                },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(12.dp)
             )
             Row(
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
@@ -175,7 +192,11 @@ fun LibraryScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(filtered, key = { "${it.fileHash}:${it.contentUri}" }) { doc ->
+                    items(
+                        items = filtered,
+                        key = { "${it.fileHash}:${it.contentUri}" },
+                        contentType = { "book" }
+                    ) { doc ->
                         BookCard(
                             document = doc,
                             onOpen = { onOpenDocument(doc) },
@@ -228,38 +249,46 @@ private fun BookCard(
     onFavorite: () -> Unit,
     onRemove: () -> Unit
 ) {
-    var menu by remember { mutableStateOf(false) }
+    var menu by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.clickable(onClick = onOpen)) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(0.72f)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(12.dp))
         ) {
             CoverImage(document)
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(8.dp)
-                    .size(32.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.45f))
+                    .background(Color.Black.copy(alpha = 0.28f))
                     .clickable(onClick = onFavorite),
                 contentAlignment = Alignment.Center
             ) {
-                Text(if (document.isFavorite) "★" else "☆", color = Color.White, fontSize = 16.sp)
+                Icon(
+                    if (document.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                    contentDescription = if (document.isFavorite) "Quitar de favoritos" else "Añadir a favoritos",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
             }
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(8.dp)
-                    .size(32.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.45f))
+                    .background(Color.Black.copy(alpha = 0.28f))
                     .clickable { menu = true },
                 contentAlignment = Alignment.Center
             ) {
-                Text("···", color = Color.White)
+                Icon(
+                    Icons.Filled.MoreVert,
+                    contentDescription = "Opciones del documento",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
                         text = { Text("Quitar de la biblioteca") },
@@ -279,16 +308,19 @@ private fun BookCard(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .height(4.dp)
+                        .height(3.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = Color.White.copy(alpha = 0.35f)
                 )
             }
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            text = document.fileName.removeSuffix(".pdf"),
+            text = documentTitle(document.fileName),
             style = MaterialTheme.typography.titleSmall,
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            minLines = 2
         )
         Text(
             text = progressLabel(document),
@@ -311,38 +343,34 @@ private fun CoverImage(document: LibraryDocument) {
             bitmap = PdfCoverLoader.load(context, document.contentUri, document.fileHash)
         }
     }
-    if (bitmap != null) {
+    val cover = bitmap
+    if (cover != null) {
         Image(
-            bitmap = bitmap!!.asImageBitmap(),
-            contentDescription = document.fileName,
+            bitmap = cover.asImageBitmap(),
+            contentDescription = documentTitle(document.fileName),
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )
     } else {
-        val hue = (document.fileName.hashCode().toUInt() % 360u).toFloat()
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.hsl(hue, 0.38f, 0.42f),
-                            Color.hsl(hue, 0.32f, 0.22f)
-                        )
-                    )
-                ),
+                .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = document.fileName.take(2).uppercase(),
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.headlineMedium
             )
         }
     }
 }
 
-private fun progressLabel(document: LibraryDocument): String {
+internal fun documentTitle(fileName: String): String =
+    fileName.replace(Regex("\\.pdf$", RegexOption.IGNORE_CASE), "")
+
+internal fun progressLabel(document: LibraryDocument): String {
     if (document.totalParagraphs <= 0) return "Sin empezar"
     val percent = ((document.paragraphIndex + 1) * 100 / document.totalParagraphs).coerceIn(1, 100)
     return "$percent% leído"

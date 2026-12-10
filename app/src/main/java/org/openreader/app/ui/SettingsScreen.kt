@@ -58,7 +58,8 @@ fun SettingsScreen(
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier
-                .then(if (expanded) Modifier.widthIn(max = 48.rem) else Modifier.fillMaxWidth())
+                .widthIn(max = 48.rem)
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
         ) {
             when (page) {
@@ -111,13 +112,22 @@ private fun SettingsHub(
 private fun SettingsRow(title: String, detail: String, onClick: () -> Unit) {
     ListItem(
         headlineContent = { Text(title) },
-        supportingContent = { Text(detail) },
+        supportingContent = {
+            Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        },
         trailingContent = {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         },
         modifier = Modifier.clickable(onClick = onClick)
     )
-    HorizontalDivider()
+    HorizontalDivider(
+        modifier = Modifier.padding(horizontal = 20.dp),
+        color = MaterialTheme.colorScheme.outlineVariant
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

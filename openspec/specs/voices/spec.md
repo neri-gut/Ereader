@@ -20,3 +20,11 @@ El overlay TTS del lector SHALL enlazar a Voces. SHALL NOT listar el catálogo c
 #### Scenario: Cambiar voz
 - **WHEN** el usuario pulsa el label de voz en el transport
 - **THEN** navega a Voces
+
+### Requirement: Voz activa reconocible
+
+Voces SHALL mostrar la voz seleccionada en una superficie destacada y SHALL separar las opciones del catálogo con hairlines discretas.
+
+#### Scenario: Catálogo con selección
+- **WHEN** existe una voz activa
+- **THEN** su nombre aparece como "Voz en uso" y puede localizarse en su grupo sin cambiar la selección
