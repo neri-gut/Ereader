@@ -28,6 +28,14 @@ Cada tarjeta SHALL mostrar avance si hay `totalParagraphs > 0`. El vacío SHALL 
 - **WHEN** no hay documentos
 - **THEN** el mensaje cabe en dos líneas y señala el FAB
 
+### Requirement: Quitar un documento elimina sus datos derivados
+
+Quitar un documento SHALL eliminar su progreso, texto extraído, portada y copia PDF temporal, y SHALL liberar el permiso persistido específico de ese documento cuando exista. La operación SHALL NOT borrar el PDF original del proveedor.
+
+#### Scenario: Quitar de la biblioteca
+- **WHEN** el usuario confirma quitar un documento
+- **THEN** dejan de conservarse sus datos locales derivados y el archivo original permanece intacto
+
 ### Requirement: Biblioteca no rediseña el lector
 
 Los filtros Todos / Recientes / Favoritos y la búsqueda SHALL permanecer. Este ciclo no cambia el modelo `LibraryDocument`.

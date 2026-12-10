@@ -62,6 +62,25 @@ class ParagraphTextCacheTest {
     }
 
     @Test
+    fun removeDeletesExtractedTextAndRejectsUnsafeHash() {
+        val root = Files.createTempDirectory("openreader-extracts").toFile()
+        val cache = ParagraphTextCache(root)
+        val hash = "a".repeat(64)
+        cache.save(
+            hash,
+            ParagraphCheckpoint(emptyList(), nextPage = 1, carry = "", repeated = emptySet(), done = true)
+        )
+        val outside = root.resolve("../outside.txt").apply { writeText("conservar") }
+
+        cache.remove(hash)
+        cache.remove("../outside")
+
+        assertNull(cache.load(hash))
+        assertEquals(false, root.resolve("$hash.txt").exists())
+        assertEquals("conservar", outside.readText())
+    }
+
+    @Test
     fun missingHashReturnsNull() {
         val root = Files.createTempDirectory("openreader-extracts").toFile()
         val cache = ParagraphTextCache(root)

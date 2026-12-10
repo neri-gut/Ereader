@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -116,7 +117,8 @@ class DownloaderViewModel(
     }
 
     fun importLocal(context: Context, uri: Uri, displayName: String) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
+            var temp: File? = null
             runCatching {
                 val name = displayName.ifBlank {
                     context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
@@ -129,9 +131,17 @@ class DownloaderViewModel(
                     .replace(Regex("[^A-Za-z0-9_-]"), "_")
                     .take(80)
                     .ifBlank { "voz-local" }
-                val temp = File(context.cacheDir, name.substringAfterLast('/'))
+                val lowerName = name.lowercase()
+                val suffix = when {
+                    lowerName.endsWith(".tar.bz2") -> ".tar.bz2"
+                    lowerName.endsWith(".tbz2") -> ".tbz2"
+                    lowerName.endsWith(".bz2") -> ".bz2"
+                    else -> ".onnx"
+                }
+                val source = File.createTempFile("voice-", suffix, context.cacheDir)
+                temp = source
                 context.contentResolver.openInputStream(uri)?.use { input ->
-                    temp.outputStream().use { output -> input.copyTo(output) }
+                    source.outputStream().use { output -> input.copyTo(output) }
                 } ?: error("No se pudo leer el archivo")
                 val parsed = PiperVoiceId.parse(id)
                 val pack = parsed?.copy(displayName = displayName.ifBlank { parsed.displayName }, archiveUrl = "")
@@ -142,10 +152,9 @@ class DownloaderViewModel(
                         gender = VoiceGender.UNKNOWN,
                         quality = "local",
                         archiveUrl = "",
-                        onnxFileName = if (name.endsWith(".onnx")) name else "$id.onnx"
+                        onnxFileName = "$id.onnx"
                     )
-                downloader.importLocal(temp, pack)
-                temp.delete()
+                downloader.importLocal(source, pack)
                 userCatalog.upsert(pack)
                 showAdd.value = false
                 addError.value = null
@@ -153,6 +162,7 @@ class DownloaderViewModel(
             }.onFailure { error ->
                 addError.value = error.message ?: "No se pudo importar el archivo"
             }
+            temp?.delete()
         }
     }
 

@@ -14,10 +14,13 @@ import org.openreader.core.database.DocumentIdHasher
 import org.openreader.core.database.ProgressRepository
 import org.openreader.core.model.LibraryDocument
 import org.openreader.core.model.ReadingProgress
+import org.openreader.core.pdf.ParagraphTextCache
+import org.openreader.core.pdf.PdfTextExtractor
 
 class LibraryViewModel(
     private val progressRepository: ProgressRepository,
-    private val hasher: DocumentIdHasher
+    private val hasher: DocumentIdHasher,
+    private val paragraphCache: ParagraphTextCache
 ) : ViewModel() {
 
     val documents: StateFlow<List<LibraryDocument>> = progressRepository
@@ -115,19 +118,28 @@ class LibraryViewModel(
         }
     }
 
-    fun remove(fileHash: String) {
+    fun remove(context: Context, fileHash: String) {
         viewModelScope.launch(Dispatchers.IO) {
+            val document = progressRepository.getDocument(fileHash)
+            if (document != null) {
+                val uri = Uri.parse(document.contentUri)
+                PdfCoverLoader.invalidate(context, fileHash, document.contentUri)
+                PdfTextExtractor.deleteMaterialized(context, uri)
+                releaseReadPermission(context.contentResolver, uri)
+            }
+            paragraphCache.remove(fileHash)
             progressRepository.remove(fileHash)
         }
     }
 
     class Factory(
         private val progressRepository: ProgressRepository,
-        private val hasher: DocumentIdHasher
+        private val hasher: DocumentIdHasher,
+        private val paragraphCache: ParagraphTextCache
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return LibraryViewModel(progressRepository, hasher) as T
+            return LibraryViewModel(progressRepository, hasher, paragraphCache) as T
         }
     }
 }

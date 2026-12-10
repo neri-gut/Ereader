@@ -289,7 +289,10 @@ fun OpenReaderApp(
                         },
                         onImportTree = { uri -> libraryViewModel.importTree(context, uri) },
                         onToggleFavorite = libraryViewModel::toggleFavorite,
-                        onRemove = libraryViewModel::remove,
+                        onRemove = { fileHash ->
+                            if (readerState.fileHash == fileHash) readerViewModel.stop()
+                            libraryViewModel.remove(context, fileHash)
+                        },
                         showPageTitle = false,
                         modifier = contentModifier
                     )

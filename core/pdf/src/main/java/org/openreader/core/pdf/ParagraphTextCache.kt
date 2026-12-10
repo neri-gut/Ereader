@@ -113,6 +113,10 @@ class ParagraphTextCache(private val root: File) {
         }
     }
 
+    fun remove(fileHash: String) {
+        fileFor(fileHash)?.delete()
+    }
+
     private fun fileFor(fileHash: String): File? {
         if (!HASH.matches(fileHash)) return null
         return File(root, "$fileHash.txt")

@@ -31,7 +31,11 @@ class AppContainer(context: Context) {
         controller.setModelsDir(modelDownloader.modelsDirectory())
     }
 
-    val libraryFactory = LibraryViewModel.Factory(progressRepository, documentIdHasher)
+    val libraryFactory = LibraryViewModel.Factory(
+        progressRepository,
+        documentIdHasher,
+        paragraphTextCache
+    )
     val readerFactory = ReaderViewModel.Factory(
         extractor = pdfTextExtractor,
         paragraphCache = paragraphTextCache,

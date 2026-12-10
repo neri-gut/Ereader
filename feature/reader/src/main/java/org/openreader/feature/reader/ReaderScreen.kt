@@ -324,7 +324,6 @@ private fun ReaderBody(
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         when {
             state.showNativePdf && state.contentUri.isNotBlank() -> PdfNativePreview(
-                uri = Uri.parse(state.contentUri),
                 localPath = state.localPdfPath,
                 pageMode = state.pdfPageMode,
                 showChrome = state.chromeVisible,

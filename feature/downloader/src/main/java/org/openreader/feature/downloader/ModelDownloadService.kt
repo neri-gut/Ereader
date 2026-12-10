@@ -48,7 +48,7 @@ class ModelDownloadService : Service() {
                             }
                             is DownloadState.Verifying -> notify("Comprobando archivos del modelo", 0, 0)
                             is DownloadState.Completed -> notify("Voz instalada", 100, 100)
-                            is DownloadState.Failed -> notify("Error: ${state.message}", 0, 0)
+                            is DownloadState.Failed -> notify("No se pudo descargar la voz", 0, 0)
                             DownloadState.Idle -> Unit
                         }
                     }
@@ -98,6 +98,7 @@ class ModelDownloadService : Service() {
             .setContentTitle("OpenReader")
             .setContentText(text)
             .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setOnlyAlertOnce(true)
             .setOngoing(true)
         if (max > 0) {

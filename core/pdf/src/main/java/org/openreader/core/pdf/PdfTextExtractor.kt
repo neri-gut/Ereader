@@ -141,11 +141,30 @@ class PdfTextExtractor(
 
         fun materialize(context: Context, uri: Uri): File {
             val dir = File(context.cacheDir, "docs").apply { mkdirs() }
-            val dest = File(dir, "doc-${uri.toString().hashCode().toUInt().toString(16)}.pdf")
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                dest.outputStream().buffered().use { output -> input.copyTo(output) }
-            } ?: error("No se pudo abrir el documento")
-            return dest
+            val dest = materializedFile(context, uri)
+            val temp = File.createTempFile("document-", ".pdf", dir)
+            try {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    temp.outputStream().buffered().use { output -> input.copyTo(output) }
+                } ?: error("No se pudo abrir el documento")
+                if (dest.exists() && !dest.delete()) error("No se pudo actualizar la copia temporal")
+                if (!temp.renameTo(dest)) {
+                    temp.copyTo(dest, overwrite = true)
+                }
+                return dest
+            } finally {
+                temp.delete()
+            }
         }
+
+        fun deleteMaterialized(context: Context, uri: Uri) {
+            materializedFile(context, uri).delete()
+        }
+
+        private fun materializedFile(context: Context, uri: Uri): File =
+            File(
+                File(context.cacheDir, "docs"),
+                "doc-${uri.toString().hashCode().toUInt().toString(16)}.pdf"
+            )
     }
 }

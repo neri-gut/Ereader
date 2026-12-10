@@ -16,6 +16,12 @@ fun persistReadPermission(resolver: ContentResolver, uri: Uri) {
     runCatching { resolver.takePersistableUriPermission(uri, flags) }
 }
 
+fun releaseReadPermission(resolver: ContentResolver, uri: Uri) {
+    runCatching {
+        resolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+}
+
 fun queryFileSize(resolver: ContentResolver, uri: Uri): Long {
     resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
         if (cursor.moveToFirst()) {

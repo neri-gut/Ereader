@@ -43,6 +43,17 @@ class VoiceCatalogMenuTest {
     }
 
     @Test
+    fun codecDropsUnsafePaths() {
+        val unsafeId = """[{"id":"../escape","archiveUrl":"","onnxFileName":"model.onnx"}]"""
+        val unsafeModel = """[{"id":"local-voice","archiveUrl":"","onnxFileName":"../escape.onnx"}]"""
+
+        assertTrue(VoicePackCodec.decode(unsafeId).isEmpty())
+        assertTrue(VoicePackCodec.decode(unsafeModel).isEmpty())
+        assertTrue(!PiperVoiceId.isSafeId("/absolute/path"))
+        assertTrue(PiperVoiceId.isSafeModelFile("local-voice.onnx"))
+    }
+
+    @Test
     fun browseStartsAtSourceAndKeepsEnginesApart() {
         val neural = listOf(voice("a", "Alfa", "es-ES", VoiceGender.FEMALE))
         val system = listOf(

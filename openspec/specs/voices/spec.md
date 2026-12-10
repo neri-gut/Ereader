@@ -21,6 +21,14 @@ El overlay TTS del lector SHALL enlazar a Voces. SHALL NOT listar el catálogo c
 - **WHEN** el usuario pulsa el label de voz en el transport
 - **THEN** navega a Voces
 
+### Requirement: Importación y extracción confinadas
+
+Los paquetes de voz SHALL usar identificadores y nombres ONNX sin separadores ni rutas relativas. Cada entrada TAR SHALL resolverse dentro del directorio de destino y las descargas SHALL mantener HTTPS, incluso tras redirecciones. Los temporales de importación SHALL eliminarse tanto al completar como al fallar.
+
+#### Scenario: Archivo con ruta de escape
+- **WHEN** una entrada apunta fuera del directorio de la voz
+- **THEN** se rechaza sin escribir en esa ubicación
+
 ### Requirement: Voz activa reconocible
 
 Voces SHALL mostrar la voz seleccionada en una superficie destacada y SHALL separar las opciones del catálogo con hairlines discretas.

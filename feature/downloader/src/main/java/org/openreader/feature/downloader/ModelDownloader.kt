@@ -6,6 +6,8 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.URLProtocol
 import io.ktor.http.contentLength
 import io.ktor.utils.io.jvm.javaio.toInputStream
 import kotlinx.coroutines.CoroutineDispatcher
@@ -38,11 +40,14 @@ class ModelDownloader(
     }
 
     fun hasLocalFiles(voiceId: String): Boolean {
+        if (!PiperVoiceId.isSafeId(voiceId)) return false
         val dir = File(modelsDir, voiceId)
         return dir.exists() && dir.walkTopDown().any { it.isFile }
     }
 
     fun importLocal(source: File, pack: VoicePack) {
+        require(PiperVoiceId.isSafeId(pack.id)) { "Identificador de voz inválido" }
+        require(PiperVoiceId.isSafeModelFile(pack.onnxFileName)) { "Nombre de modelo inválido" }
         reloadUserCatalog()
         val targetDir = File(modelsDir, pack.id)
         if (targetDir.exists()) targetDir.deleteRecursively()
@@ -65,6 +70,10 @@ class ModelDownloader(
             modelsDir.mkdirs()
             _state.value = DownloadState.InProgress(voiceId, 0, -1)
             client.prepareGet(pack.archiveUrl).execute { response ->
+                if (response.status != HttpStatusCode.OK) error("El servidor rechazó la descarga")
+                if (response.call.request.url.protocol != URLProtocol.HTTPS) {
+                    error("La descarga abandonó una conexión segura")
+                }
                 val total = response.contentLength() ?: -1L
                 response.bodyAsChannel().toInputStream().use { input ->
                     tempArchive.outputStream().use { output ->
@@ -112,9 +121,8 @@ class ModelDownloader(
     }
 
     fun delete(voiceId: String) {
+        if (!PiperVoiceId.isSafeId(voiceId)) return
         File(modelsDir, voiceId).deleteRecursively()
-        modelsDir.listFiles()?.filter { it.isDirectory && it.name.contains(voiceId) }
-            ?.forEach { it.deleteRecursively() }
         _state.value = DownloadState.Idle
     }
 

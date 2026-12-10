@@ -30,9 +30,11 @@ internal object VoicePackCodec {
             val body = piece.trim().removePrefix("{").removeSuffix("}")
             if (body.isBlank()) return@mapNotNull null
             val id = value(body, "id") ?: return@mapNotNull null
-            if (id.contains("..")) return@mapNotNull null
+            if (!PiperVoiceId.isSafeId(id)) return@mapNotNull null
             val archive = value(body, "archiveUrl").orEmpty()
             if (!PiperVoiceId.isAllowedArchive(archive)) return@mapNotNull null
+            val onnxFileName = value(body, "onnxFileName") ?: "$id.onnx"
+            if (!PiperVoiceId.isSafeModelFile(onnxFileName)) return@mapNotNull null
             val gender = runCatching { VoiceGender.valueOf(value(body, "gender") ?: "UNKNOWN") }
                 .getOrDefault(VoiceGender.UNKNOWN)
             VoicePack(
@@ -42,7 +44,7 @@ internal object VoicePackCodec {
                 gender = gender,
                 quality = value(body, "quality").orEmpty(),
                 archiveUrl = archive,
-                onnxFileName = value(body, "onnxFileName") ?: "$id.onnx",
+                onnxFileName = onnxFileName,
                 speakerCount = value(body, "speakerCount")?.toIntOrNull() ?: 1
             )
         }

@@ -3,7 +3,6 @@ package org.openreader.feature.reader
 import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
 import android.graphics.pdf.PdfRenderer
-import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -57,7 +56,6 @@ enum class PdfPageMode { CONTINUOUS, PAGED }
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PdfNativePreview(
-    uri: Uri,
     localPath: String?,
     pageMode: PdfPageMode,
     showChrome: Boolean = false,
@@ -83,10 +81,10 @@ fun PdfNativePreview(
                 session = created
                 pageCount = created.pageCount
                 error = null
-                Log.i(TAG, "Opened native PDF pages=${created.pageCount} path=$localPath")
+                Log.i(TAG, "Opened native PDF pages=${created.pageCount}")
             } catch (throwable: Throwable) {
-                Log.e(TAG, "Failed to open native PDF path=$localPath uri=$uri", throwable)
-                error = throwable.message ?: "No se pudo abrir la vista nativa del PDF"
+                Log.e(TAG, "Failed to open native PDF")
+                error = "No se pudo abrir la vista nativa del PDF"
                 runCatching { created?.close() }
                 session = null
             }

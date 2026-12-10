@@ -19,9 +19,10 @@ object ArchiveExtractor {
                             entry = tar.nextEntry
                             continue
                         }
+                        val root = destination.canonicalFile.toPath()
                         val outFile = File(destination, relative).canonicalFile
-                        if (!outFile.path.startsWith(destination.canonicalPath)) {
-                            error("Ruta inválida en el archivo: ${entry.name}")
+                        if (!outFile.toPath().startsWith(root)) {
+                            error("Ruta inválida en el archivo")
                         }
                         if (entry.isDirectory) {
                             outFile.mkdirs()

@@ -105,7 +105,7 @@ class ReadingPlaybackService : Service() {
             .setContentTitle(title)
             .setContentText(if (playing) "Leyendo" else "En pausa")
             .setOngoing(true)
-            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setCategory(Notification.CATEGORY_TRANSPORT)
         contentIntent()?.let { builder.setContentIntent(it) }
         val token = ReadingForeground.token
