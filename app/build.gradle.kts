@@ -12,8 +12,8 @@ android {
         applicationId = "org.openreader.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -24,8 +24,23 @@ android {
         }
     }
 
+    signingConfigs {
+        val storeFilePath = System.getenv("OPENREADER_KEYSTORE_FILE")
+        val storePassword = System.getenv("OPENREADER_KEYSTORE_PASSWORD")
+        val keyAlias = System.getenv("OPENREADER_KEY_ALIAS")
+        val keyPassword = System.getenv("OPENREADER_KEY_PASSWORD")
+        if (listOf(storeFilePath, storePassword, keyAlias, keyPassword).all { !it.isNullOrBlank() }) {
+            create("release") {
+                storeFile = file(storeFilePath)
+                this.storePassword = storePassword
+                this.keyAlias = keyAlias
+                this.keyPassword = keyPassword
+            }
+        }
+    }
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -66,6 +81,7 @@ dependencies {
     implementation(project(":feature:library"))
     implementation(project(":feature:reader"))
     implementation(project(":feature:downloader"))
+    implementation(project(":feature:updater"))
 
     // AndroidX & Compose Base
     implementation(libs.androidx.core.ktx)

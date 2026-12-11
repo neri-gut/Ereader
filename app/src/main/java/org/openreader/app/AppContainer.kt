@@ -14,6 +14,9 @@ import org.openreader.feature.downloader.DownloaderViewModel
 import org.openreader.feature.downloader.ModelDownloader
 import org.openreader.feature.library.LibraryViewModel
 import org.openreader.feature.reader.ReaderViewModel
+import org.openreader.feature.updater.ApkInstaller
+import org.openreader.feature.updater.GitHubUpdateRepository
+import org.openreader.feature.updater.UpdateViewModel
 
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
@@ -46,4 +49,10 @@ class AppContainer(context: Context) {
         modelDownloader = modelDownloader
     )
     val downloaderFactory = DownloaderViewModel.Factory(modelDownloader, ttsController)
+    val updateFactory = UpdateViewModel.Factory(
+        repository = GitHubUpdateRepository(appContext),
+        installer = ApkInstaller(appContext),
+        currentVersion = appContext.packageManager.getPackageInfo(appContext.packageName, 0)
+            .versionName.orEmpty().ifBlank { "0.0.0" }
+    )
 }

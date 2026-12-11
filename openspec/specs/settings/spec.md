@@ -25,3 +25,11 @@ El usuario SHALL poder leer un libro entero sin abrir la pestaña Ajustes.
 
 Ajustes SHALL conservar motor TTS, velocidad por defecto, enlace a Voces y Acerca de.
 El bloque Apariencia/Lectura puede permanecer como espejo, no como único editor.
+
+### Requirement: Actualizaciones dentro de Acerca de
+
+Acerca de SHALL mostrar la versión instalada desde el paquete y el estado de la comprobación automática. SHALL ofrecer una acción primaria para descargar una release disponible y otra para instalar un APK ya verificado.
+
+#### Scenario: Sin conexión
+- **WHEN** no se puede consultar GitHub
+- **THEN** se muestra un error acotado a Actualizaciones sin bloquear el resto de Ajustes

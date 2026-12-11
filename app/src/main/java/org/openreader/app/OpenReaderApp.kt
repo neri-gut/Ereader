@@ -68,6 +68,7 @@ import org.openreader.feature.library.LibraryScreen
 import org.openreader.feature.library.LibraryViewModel
 import org.openreader.feature.reader.ReaderScreen
 import org.openreader.feature.reader.ReaderViewModel
+import org.openreader.feature.updater.UpdateViewModel
 
 private enum class AppTab {
     LIBRARY,
@@ -108,6 +109,7 @@ fun OpenReaderApp(
     val libraryViewModel: LibraryViewModel = viewModel(factory = container.libraryFactory)
     val readerViewModel: ReaderViewModel = viewModel(factory = container.readerFactory)
     val downloaderViewModel: DownloaderViewModel = viewModel(factory = container.downloaderFactory)
+    val updateViewModel: UpdateViewModel = viewModel(factory = container.updateFactory)
     val documents by libraryViewModel.documents.collectAsStateWithLifecycle()
     val theme by readerViewModel.theme.collectAsStateWithLifecycle()
     val ttsConfig by readerViewModel.ttsConfig.collectAsStateWithLifecycle()
@@ -368,16 +370,23 @@ fun OpenReaderApp(
                             modifier = contentModifier
                         )
                     }
-                    AppTab.SETTINGS -> SettingsScreen(
-                        theme = theme,
-                        ttsConfig = ttsConfig,
-                        neuralReady = readerViewModel.availableNeuralVoices().isNotEmpty(),
-                        expanded = widthSizeClass == WindowWidthSizeClass.Expanded,
-                        onThemeChange = readerViewModel::updateTheme,
-                        onTtsChange = readerViewModel::updateTts,
-                        onOpenVoices = { push(AppTab.VOICES) },
-                        modifier = contentModifier
-                    )
+                    AppTab.SETTINGS -> {
+                        val updateState by updateViewModel.uiState.collectAsStateWithLifecycle()
+                        SettingsScreen(
+                            theme = theme,
+                            ttsConfig = ttsConfig,
+                            neuralReady = readerViewModel.availableNeuralVoices().isNotEmpty(),
+                            updateState = updateState,
+                            expanded = widthSizeClass == WindowWidthSizeClass.Expanded,
+                            onThemeChange = readerViewModel::updateTheme,
+                            onTtsChange = readerViewModel::updateTts,
+                            onOpenVoices = { push(AppTab.VOICES) },
+                            onCheckUpdate = updateViewModel::check,
+                            onDownloadUpdate = updateViewModel::download,
+                            onInstallUpdate = updateViewModel::install,
+                            modifier = contentModifier
+                        )
+                    }
                 }
             }
         }

@@ -13,7 +13,7 @@ Biblioteca, voces, temas y TTS existen para entrar, oír y personalizar esa colu
 
 ## Lo que ya existe (rama `feature/initReader`)
 
-- Módulos: `app`, `core/{model,database,pdf,tts}`, `feature/{library,reader,downloader}`.
+- Módulos: `app`, `core/{model,database,pdf,tts}`, `feature/{library,reader,downloader,updater}`.
 - Biblioteca con portadas, favoritos, progreso y SAF.
 - Lector: `LazyColumn` de párrafos, resaltado TTS, preview PDF nativo, barra TTS textual, top bar siempre visible.
 - Temas Claro / Sepia / Noche, tipografías incluyendo OpenDyslexic, DataStore + Room.

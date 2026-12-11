@@ -17,13 +17,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +41,8 @@ import org.openreader.core.model.TTSConfig
 import org.openreader.core.model.TTSEngineType
 import org.openreader.core.model.ThemeType
 import org.openreader.feature.reader.rem
+import org.openreader.feature.updater.UpdateStage
+import org.openreader.feature.updater.UpdateUiState
 
 private enum class SettingsPage { HUB, READING, AUDIO, ABOUT }
 
@@ -46,10 +51,14 @@ fun SettingsScreen(
     theme: ReaderTheme,
     ttsConfig: TTSConfig,
     neuralReady: Boolean,
+    updateState: UpdateUiState,
     expanded: Boolean = false,
     onThemeChange: (ReaderTheme) -> Unit,
     onTtsChange: (TTSConfig) -> Unit,
     onOpenVoices: () -> Unit,
+    onCheckUpdate: () -> Unit,
+    onDownloadUpdate: () -> Unit,
+    onInstallUpdate: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var page by rememberSaveable { mutableStateOf(SettingsPage.HUB) }
@@ -66,6 +75,7 @@ fun SettingsScreen(
                 SettingsPage.HUB -> SettingsHub(
                     theme = theme,
                     ttsConfig = ttsConfig,
+                    updateState = updateState,
                     onOpen = { page = it }
                 )
                 SettingsPage.READING -> ReadingSettings(theme, onThemeChange)
@@ -75,7 +85,12 @@ fun SettingsScreen(
                     onTtsChange = onTtsChange,
                     onOpenVoices = onOpenVoices
                 )
-                SettingsPage.ABOUT -> AboutSettings()
+                SettingsPage.ABOUT -> AboutSettings(
+                    state = updateState,
+                    onCheck = onCheckUpdate,
+                    onDownload = onDownloadUpdate,
+                    onInstall = onInstallUpdate
+                )
             }
         }
     }
@@ -85,6 +100,7 @@ fun SettingsScreen(
 private fun SettingsHub(
     theme: ReaderTheme,
     ttsConfig: TTSConfig,
+    updateState: UpdateUiState,
     onOpen: (SettingsPage) -> Unit
 ) {
     val engine = when (ttsConfig.engineType) {
@@ -103,7 +119,8 @@ private fun SettingsHub(
     )
     SettingsRow(
         title = "Acerca de",
-        detail = "Versión 1.0.0",
+        detail = updateState.release?.let { "Actualización ${it.version} disponible" }
+            ?: "Versión ${updateState.currentVersion}",
         onClick = { onOpen(SettingsPage.ABOUT) }
     )
 }
@@ -226,11 +243,59 @@ private fun AudioSettings(
 }
 
 @Composable
-private fun AboutSettings() {
+private fun AboutSettings(
+    state: UpdateUiState,
+    onCheck: () -> Unit,
+    onDownload: () -> Unit,
+    onInstall: () -> Unit
+) {
     Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
         Text("OpenReader es un lector de texto offline, sin cuentas ni rastreo.")
         Spacer(Modifier.height(8.dp))
-        Text("Versión 1.0.0 · Licencia MIT", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "Versión ${state.currentVersion} · Licencia MIT",
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(24.dp))
+        Text("Actualizaciones", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(8.dp))
+        when (state.stage) {
+            UpdateStage.CHECKING -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            UpdateStage.DOWNLOADING -> {
+                LinearProgressIndicator(
+                    progress = { state.progress / 100f },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text("Descargando ${state.progress}%")
+            }
+            UpdateStage.AVAILABLE -> {
+                Text("Versión ${state.release?.version} disponible")
+                Button(onClick = onDownload, modifier = Modifier.padding(top = 8.dp)) {
+                    Text("Descargar actualización")
+                }
+            }
+            UpdateStage.READY -> Button(onClick = onInstall) {
+                Text("Instalar actualización")
+            }
+            UpdateStage.INSTALLING -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            UpdateStage.IDLE, UpdateStage.CURRENT -> TextButton(onClick = onCheck) {
+                Text("Buscar actualizaciones")
+            }
+        }
+        state.message?.let { message ->
+            Text(
+                message,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+        state.error?.let { error ->
+            Text(
+                error,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
     }
 }
 

@@ -12,6 +12,8 @@ app/build/
 .DS_Store
 *.swp
 local.properties
+*.jks
+*.keystore
 
 # Android Studio & Kotlin
 .navigation/

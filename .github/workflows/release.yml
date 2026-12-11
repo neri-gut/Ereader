@@ -17,6 +17,11 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      OPENREADER_KEYSTORE_BASE64: ${{ secrets.OPENREADER_KEYSTORE_BASE64 }}
+      OPENREADER_KEYSTORE_PASSWORD: ${{ secrets.OPENREADER_KEYSTORE_PASSWORD }}
+      OPENREADER_KEY_ALIAS: ${{ secrets.OPENREADER_KEY_ALIAS }}
+      OPENREADER_KEY_PASSWORD: ${{ secrets.OPENREADER_KEY_PASSWORD }}
 
     steps:
       - name: Checkout Repo
@@ -55,6 +60,17 @@ jobs:
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "Publicará v$NAME (versionCode $CODE)."
 
+      - name: Preparar firma privada
+        run: |
+          set -euo pipefail
+          : "${OPENREADER_KEYSTORE_BASE64:?Falta OPENREADER_KEYSTORE_BASE64}"
+          : "${OPENREADER_KEYSTORE_PASSWORD:?Falta OPENREADER_KEYSTORE_PASSWORD}"
+          : "${OPENREADER_KEY_ALIAS:?Falta OPENREADER_KEY_ALIAS}"
+          : "${OPENREADER_KEY_PASSWORD:?Falta OPENREADER_KEY_PASSWORD}"
+          printf '%s' "$OPENREADER_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/openreader-release.jks"
+          chmod 600 "$RUNNER_TEMP/openreader-release.jks"
+          echo "OPENREADER_KEYSTORE_FILE=$RUNNER_TEMP/openreader-release.jks" >> "$GITHUB_ENV"
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -72,6 +88,14 @@ jobs:
 
       - name: Test and build release APK
         run: ./gradlew testDebugUnitTest assembleRelease
+
+      - name: Verificar y preparar APK firmado
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -f "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          cp "$APK" "$RUNNER_TEMP/openreader-release.apk"
 
       - name: Crear rama release y tag
         run: |
@@ -94,5 +118,5 @@ jobs:
           gh release create "v$NAME" \
             --target "release/v$NAME" \
             --title "OpenReader v$NAME" \
-            --notes "versionCode $CODE. El APK de release no está firmado para Play; la versión canónica es versionName/versionCode en app/build.gradle.kts." \
-            app/build/outputs/apk/release/*.apk
+            --notes "versionCode $CODE. Actualización firmada; Android conserva los datos al instalar sobre una instalación con la misma firma." \
+            "$RUNNER_TEMP/openreader-release.apk"
